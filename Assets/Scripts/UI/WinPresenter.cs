@@ -37,7 +37,6 @@ namespace SlotGame.UI
 
             _slotMachine.OnSpinStarted += ClearWinDisplay;
             _slotMachine.OnSpinResult += HandleSpinResult;
-            _slotMachine.OnRestarted += ClearWinDisplay;
         }
 
         private void OnDisable()
@@ -49,7 +48,6 @@ namespace SlotGame.UI
 
             _slotMachine.OnSpinStarted -= ClearWinDisplay;
             _slotMachine.OnSpinResult -= HandleSpinResult;
-            _slotMachine.OnRestarted -= ClearWinDisplay;
         }
 
         private void HandleSpinResult(SpinResult result)

@@ -8,18 +8,18 @@ namespace SlotGame.UI
     {
         [Header("References")]
         [SerializeField] private SlotMachine _slotMachine;
-        [SerializeField] private RectTransform _leverPivot;
-
-        [Header("Pull Angles (Z Rotation)")]
-        [SerializeField] private float _restAngle = 0f;
-        [SerializeField] private float _pulledAngle = -45f;
+        [SerializeField] private GameObject _leverUpObject;
+        [SerializeField] private GameObject _leverDownObject;
 
         [Header("Timing")]
-        [SerializeField, Min(0.01f)] private float _pullDuration = 0.12f;
-        [SerializeField, Min(0f)] private float _holdDuration = 0.08f;
-        [SerializeField, Min(0.01f)] private float _returnDuration = 0.22f;
+        [SerializeField, Min(0.05f)] private float _downDuration = 0.25f;
 
         private Coroutine _pullRoutine;
+
+        private void Awake()
+        {
+            ShowLeverUp();
+        }
 
         private void OnEnable()
         {
@@ -35,16 +35,13 @@ namespace SlotGame.UI
             {
                 _slotMachine.OnSpinStarted -= PlayPull;
             }
-        }
 
-        private void Awake()
-        {
-            SetAngle(_restAngle);
+            ShowLeverUp();
         }
 
         public void PlayPull()
         {
-            if (_leverPivot == null)
+            if (_leverDownObject == null)
             {
                 return;
             }
@@ -59,40 +56,35 @@ namespace SlotGame.UI
 
         private IEnumerator PullRoutine()
         {
-            yield return RotateRoutine(_restAngle, _pulledAngle, _pullDuration);
-
-            if (_holdDuration > 0f)
-            {
-                yield return new WaitForSeconds(_holdDuration);
-            }
-
-            yield return RotateRoutine(_pulledAngle, _restAngle, _returnDuration);
-
-            SetAngle(_restAngle);
+            ShowLeverDown();
+            yield return new WaitForSeconds(_downDuration);
+            ShowLeverUp();
             _pullRoutine = null;
         }
 
-        private IEnumerator RotateRoutine(float fromAngle, float toAngle, float duration)
+        private void ShowLeverUp()
         {
-            float elapsed = 0f;
-
-            while (elapsed < duration)
+            if (_leverUpObject != null)
             {
-                elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / duration);
-                float angle = Mathf.Lerp(fromAngle, toAngle, Mathf.SmoothStep(0f, 1f, t));
-                SetAngle(angle);
-                yield return null;
+                _leverUpObject.SetActive(true);
             }
 
-            SetAngle(toAngle);
+            if (_leverDownObject != null)
+            {
+                _leverDownObject.SetActive(false);
+            }
         }
 
-        private void SetAngle(float zAngle)
+        private void ShowLeverDown()
         {
-            if (_leverPivot != null)
+            if (_leverUpObject != null)
             {
-                _leverPivot.localRotation = Quaternion.Euler(0f, 0f, zAngle);
+                _leverUpObject.SetActive(false);
+            }
+
+            if (_leverDownObject != null)
+            {
+                _leverDownObject.SetActive(true);
             }
         }
     }

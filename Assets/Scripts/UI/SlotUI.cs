@@ -14,41 +14,18 @@ namespace SlotGame.UI
 
         [Header("HUD Text (TextMeshPro)")]
         [SerializeField] private TMP_Text _creditsText;
-        [SerializeField] private TMP_Text _lastBetText;
 
-        [Header("Bet Buttons (Order matches Paytable Bet Options: 10, 50, 100)")]
+        [Header("Bet Menu (Order matches Paytable Bet Options: 10, 50, 100)")]
+        [SerializeField] private GameObject _betMenuPanel;
         [SerializeField] private Button[] _betButtons;
-
-        [Header("Paytable Popup")]
-        [SerializeField] private GameObject _paytablePanel;
-        [SerializeField] private Button _openPaytableButton;
-        [SerializeField] private Button _closePaytableButton;
-
-        [Header("Restart (Shown when out of credits)")]
-        [SerializeField] private GameObject _outOfCreditsPanel;
-        [SerializeField] private Button _restartButton;
-
-        private void Awake()
-        {
-            if (_paytablePanel != null)
-            {
-                _paytablePanel.SetActive(false);
-            }
-
-            if (_outOfCreditsPanel != null)
-            {
-                _outOfCreditsPanel.SetActive(false);
-            }
-        }
+        [SerializeField] private Button _exitButton;
 
         private void OnEnable()
         {
             if (_slotMachine != null)
             {
                 _slotMachine.OnCreditsChanged += HandleCreditsChanged;
-                _slotMachine.OnBetChanged += HandleBetChanged;
                 _slotMachine.OnStateChanged += HandleStateChanged;
-                _slotMachine.OnOutOfCredits += HandleOutOfCredits;
             }
 
             RegisterButtonListeners();
@@ -59,9 +36,7 @@ namespace SlotGame.UI
             if (_slotMachine != null)
             {
                 _slotMachine.OnCreditsChanged -= HandleCreditsChanged;
-                _slotMachine.OnBetChanged -= HandleBetChanged;
                 _slotMachine.OnStateChanged -= HandleStateChanged;
-                _slotMachine.OnOutOfCredits -= HandleOutOfCredits;
             }
 
             UnregisterButtonListeners();
@@ -77,19 +52,12 @@ namespace SlotGame.UI
 
             // Pull initial values in case SlotMachine.Start() ran before OnEnable.
             HandleCreditsChanged(_slotMachine.Credits);
-            HandleBetChanged(_slotMachine.LastBet);
             RefreshButtons();
         }
 
         private void Update()
         {
             if (_slotMachine == null)
-            {
-                return;
-            }
-
-            // Do not spin while the paytable popup is open.
-            if (_paytablePanel != null && _paytablePanel.activeSelf)
             {
                 return;
             }
@@ -118,19 +86,9 @@ namespace SlotGame.UI
                 }
             }
 
-            if (_openPaytableButton != null)
+            if (_exitButton != null)
             {
-                _openPaytableButton.onClick.AddListener(OpenPaytable);
-            }
-
-            if (_closePaytableButton != null)
-            {
-                _closePaytableButton.onClick.AddListener(ClosePaytable);
-            }
-
-            if (_restartButton != null)
-            {
-                _restartButton.onClick.AddListener(OnRestartClicked);
+                _exitButton.onClick.AddListener(ExitGame);
             }
         }
 
@@ -147,19 +105,9 @@ namespace SlotGame.UI
                 }
             }
 
-            if (_openPaytableButton != null)
+            if (_exitButton != null)
             {
-                _openPaytableButton.onClick.RemoveListener(OpenPaytable);
-            }
-
-            if (_closePaytableButton != null)
-            {
-                _closePaytableButton.onClick.RemoveListener(ClosePaytable);
-            }
-
-            if (_restartButton != null)
-            {
-                _restartButton.onClick.RemoveListener(OnRestartClicked);
+                _exitButton.onClick.RemoveListener(ExitGame);
             }
         }
 
@@ -179,28 +127,13 @@ namespace SlotGame.UI
             _slotMachine.SpinWithBet(betOptions[buttonIndex]);
         }
 
-        private void OnRestartClicked()
+        public void ExitGame()
         {
-            if (_slotMachine != null)
-            {
-                _slotMachine.Restart();
-            }
-        }
-
-        public void OpenPaytable()
-        {
-            if (_paytablePanel != null)
-            {
-                _paytablePanel.SetActive(true);
-            }
-        }
-
-        public void ClosePaytable()
-        {
-            if (_paytablePanel != null)
-            {
-                _paytablePanel.SetActive(false);
-            }
+            #if UNITY_EDITOR
+                UnityEditor.EditorApplication.isPlaying = false;
+            #else
+                Application.Quit();
+            #endif
         }
 
         private void HandleCreditsChanged(int credits)
@@ -213,20 +146,7 @@ namespace SlotGame.UI
             RefreshButtons();
         }
 
-        private void HandleBetChanged(int lastBet)
-        {
-            if (_lastBetText != null)
-            {
-                _lastBetText.text = $"BET: {lastBet}";
-            }
-        }
-
         private void HandleStateChanged(SlotState state)
-        {
-            RefreshButtons();
-        }
-
-        private void HandleOutOfCredits(bool isOutOfCredits)
         {
             RefreshButtons();
         }
@@ -253,15 +173,9 @@ namespace SlotGame.UI
                 }
             }
 
-            bool showRestart = _slotMachine.CanRestart;
-            if (_outOfCreditsPanel != null)
+            if (_betMenuPanel != null)
             {
-                _outOfCreditsPanel.SetActive(showRestart);
-            }
-
-            if (_restartButton != null)
-            {
-                _restartButton.interactable = showRestart;
+                _betMenuPanel.SetActive(_slotMachine.State == SlotState.Idle);
             }
         }
     }

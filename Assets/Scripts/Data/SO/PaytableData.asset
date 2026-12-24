@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d9edfed07f1f41e4d83b30d9d0315632, type: 3}
+  m_Name: PaytableData
+  m_EditorClassIdentifier: Assembly-CSharp::SlotGame.Data.PaytableData
+  _symbols:
+  - {fileID: 11400000, guid: 6e57c3c691077524cb254d6ae4e2a944, type: 2}
+  - {fileID: 11400000, guid: c2b207392357c024da8e8bdec3e9d400, type: 2}
+  - {fileID: 11400000, guid: e4e9ae02efebb94459849c765917165d, type: 2}
+  - {fileID: 11400000, guid: 521418828a09a4b47ab365669e68895e, type: 2}
+  _startingCredits: 1000
+  _betOptions: 0a0000003200000064000000
+  _bigWinMultiplier: 150

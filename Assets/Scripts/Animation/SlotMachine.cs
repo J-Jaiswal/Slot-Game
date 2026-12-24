@@ -75,8 +75,6 @@ namespace SlotGame.Game
         public int Credits => _wallet != null ? _wallet.Credits : 0;
         public int LastBet { get; private set; }
         public int MinimumBet => _paytable != null ? _paytable.MinimumBet : 0;
-        public bool IsOutOfCredits => _isInitialized && !_wallet.CanAfford(_paytable.MinimumBet);
-        public bool CanRestart => _isInitialized && State == SlotState.Idle && IsOutOfCredits;
 
         public event Action<SlotState> OnStateChanged;
         public event Action<int> OnCreditsChanged;
@@ -84,8 +82,6 @@ namespace SlotGame.Game
         public event Action OnSpinStarted;
         public event Action<int> OnReelStopped;
         public event Action<SpinResult> OnSpinResult;
-        public event Action<bool> OnOutOfCredits;
-        public event Action OnRestarted;
 
         private void Awake()
         {
@@ -103,7 +99,6 @@ namespace SlotGame.Game
             OnCreditsChanged?.Invoke(_wallet.Credits);
             OnBetChanged?.Invoke(LastBet);
             OnStateChanged?.Invoke(State);
-            OnOutOfCredits?.Invoke(IsOutOfCredits);
         }
 
         private void OnDestroy()
@@ -147,7 +142,7 @@ namespace SlotGame.Game
             _payoutEvaluator = new PayoutEvaluator(_paytable.GetMultipliers());
             LastBet = _paytable.MinimumBet;
 
-            Sprite[] sprites = BuildSymbolSpriteArray();
+            int symbolCount = _paytable.Symbols.Count;
             for (int i = 0; i < _reels.Length; i++)
             {
                 if (_reels[i] == null)
@@ -157,7 +152,10 @@ namespace SlotGame.Game
                 }
 
                 _reels[i].OnStopped += HandleReelStopped;
-                _reels[i].Initialize(sprites, 0);
+
+                // Start each reel on a different symbol so the middle row never matches on load.
+                int startingIndex = i % symbolCount;
+                _reels[i].Initialize(startingIndex);
             }
 
             _isInitialized = true;
@@ -191,7 +189,6 @@ namespace SlotGame.Game
 
             OnBetChanged?.Invoke(LastBet);
             OnCreditsChanged?.Invoke(_wallet.Credits);
-            OnOutOfCredits?.Invoke(false);
 
             // Decide the final result BEFORE starting any reel animation.
             _currentOutcome = _outcomeGenerator.GenerateOutcome(_reels.Length);
@@ -213,25 +210,6 @@ namespace SlotGame.Game
         public bool SpinLastBet()
         {
             return SpinWithBet(LastBet);
-        }
-
-        // Only allowed once the player can no longer afford the minimum bet.
-        public bool Restart()
-        {
-            if (!CanRestart)
-            {
-                return false;
-            }
-
-            _wallet.Reset(_paytable.StartingCredits);
-            LastBet = _paytable.MinimumBet;
-
-            OnCreditsChanged?.Invoke(_wallet.Credits);
-            OnBetChanged?.Invoke(LastBet);
-            OnOutOfCredits?.Invoke(false);
-            OnRestarted?.Invoke();
-
-            return true;
         }
 
         private void HandleReelStopped(Reel stoppedReel)
@@ -273,7 +251,6 @@ namespace SlotGame.Game
                 outcomeCopy);
 
             OnSpinResult?.Invoke(result);
-            OnOutOfCredits?.Invoke(IsOutOfCredits);
 
             SetState(SlotState.Presenting);
 
@@ -318,19 +295,6 @@ namespace SlotGame.Game
             }
 
             return false;
-        }
-
-        private Sprite[] BuildSymbolSpriteArray()
-        {
-            IReadOnlyList<SymbolData> symbols = _paytable.Symbols;
-            Sprite[] sprites = new Sprite[symbols.Count];
-
-            for (int i = 0; i < symbols.Count; i++)
-            {
-                sprites[i] = symbols[i].Sprite;
-            }
-
-            return sprites;
         }
     }
 }

@@ -7,7 +7,7 @@ namespace SlotGame.Game
 {
     public class Reel : MonoBehaviour
     {
-        [Header("Slots (5 recommended for 3 visible rows)")]
+        [Header("Symbol GameObjects (Must match PaytableData.Symbols order!)")]
         [SerializeField] private Image[] _symbolSlots;
         [SerializeField, Min(1f)] private float _symbolHeight = 160f;
 
@@ -22,7 +22,6 @@ namespace SlotGame.Game
         [SerializeField, Min(0.01f)] private float _bounceDownDuration = 0.07f;
         [SerializeField, Min(0.01f)] private float _bounceUpDuration = 0.10f;
 
-        private Sprite[] _symbolSprites;
         private bool _isSpinning;
 
         public bool IsSpinning => _isSpinning;
@@ -30,40 +29,35 @@ namespace SlotGame.Game
 
         public event Action<Reel> OnStopped;
 
-        public void Initialize(Sprite[] symbolSprites, int initialSymbolIndex)
+        public void Initialize(int initialSymbolIndex)
         {
-            if (symbolSprites == null || symbolSprites.Length == 0)
-            {
-                Debug.LogError("Reel.Initialize: symbolSprites is null or empty.", this);
-                return;
-            }
-
             if (_symbolSlots == null || _symbolSlots.Length < 3)
             {
-                Debug.LogError("Reel.Initialize: assign at least 3 Image slots (5 recommended).", this);
+                Debug.LogError("Reel.Initialize: assign all symbol Image objects in Symbol Slots.", this);
                 return;
             }
 
-            _symbolSprites = symbolSprites;
-            int clampedIndex = Mathf.Clamp(initialSymbolIndex, 0, _symbolSprites.Length - 1);
+            int count = _symbolSlots.Length;
+            int clampedIndex = Mathf.Clamp(initialSymbolIndex, 0, count - 1);
             CurrentSymbolIndex = clampedIndex;
 
-            int centerSlotIndex = _symbolSlots.Length / 2;
-            for (int i = 0; i < _symbolSlots.Length; i++)
+            float totalHeight = count * _symbolHeight;
+            float halfTotal = totalHeight * 0.5f;
+
+            // Place the initial symbol at y = 0 and space the rest evenly around it.
+            for (int i = 0; i < count; i++)
             {
-                // Arrange slots evenly from top (+2s) through middle (0) to bottom (-2s).
-                float y = (centerSlotIndex - i) * _symbolHeight;
+                float y = (clampedIndex - i) * _symbolHeight;
+                while (y < -halfTotal) y += totalHeight;
+                while (y > halfTotal) y -= totalHeight;
+
                 Vector2 pos = _symbolSlots[i].rectTransform.anchoredPosition;
                 pos.y = y;
                 _symbolSlots[i].rectTransform.anchoredPosition = pos;
-
-                _symbolSlots[i].sprite = (i == centerSlotIndex)
-                    ? _symbolSprites[clampedIndex]
-                    : GetRandomSprite();
             }
         }
 
-        // Starts spinning and guarantees the chosen symbol lands exactly in the middle row.
+        // Starts spinning and guarantees _symbolSlots[targetSymbolIndex] lands exactly at y = 0.
         public void Spin(int targetSymbolIndex, float steadySpinDuration)
         {
             if (_isSpinning)
@@ -71,13 +65,13 @@ namespace SlotGame.Game
                 return;
             }
 
-            if (_symbolSprites == null || _symbolSprites.Length == 0)
+            if (_symbolSlots == null || _symbolSlots.Length < 3)
             {
-                Debug.LogError("Reel.Spin: call Initialize before spinning.", this);
+                Debug.LogError("Reel.Spin: assign all symbol Image objects in Symbol Slots.", this);
                 return;
             }
 
-            if (targetSymbolIndex < 0 || targetSymbolIndex >= _symbolSprites.Length)
+            if (targetSymbolIndex < 0 || targetSymbolIndex >= _symbolSlots.Length)
             {
                 Debug.LogError($"Reel.Spin: targetSymbolIndex {targetSymbolIndex} is out of range.", this);
                 return;
@@ -101,29 +95,33 @@ namespace SlotGame.Game
                     elapsed += Time.deltaTime;
                     float t = Mathf.Clamp01(elapsed / _windUpDuration);
                     float targetMoved = Mathf.SmoothStep(0f, _windUpDistance, t);
-                    MoveSlotsBy(targetMoved - moved, null);
+                    MoveSlotsBy(targetMoved - moved);
                     moved = targetMoved;
                     yield return null;
                 }
             }
 
-            // 2. Steady downward spin with continuous recycling.
+            // 2. Steady downward spin with continuous wrap-around recycling.
             float spinElapsed = 0f;
             while (spinElapsed < steadySpinDuration)
             {
                 spinElapsed += Time.deltaTime;
-                MoveSlotsBy(-_spinSpeed * Time.deltaTime, null);
+                MoveSlotsBy(-_spinSpeed * Time.deltaTime);
                 yield return null;
             }
 
-            // 3. Pick the topmost slot (hidden above the RectMask2D) to carry the target symbol.
-            //    With evenly spaced slots inside [-halfTotal, +halfTotal], the highest slot is
-            //    always above the visible middle 3 rows so swapping its sprite is invisible.
-            Image targetSlot = GetTopmostSlot();
-            targetSlot.sprite = _symbolSprites[targetSymbolIndex];
+            // 3. Calculate the downward distance needed for the chosen symbol object to reach y = 0.
+            Image targetSlot = _symbolSlots[targetSymbolIndex];
+            float totalHeight = _symbolSlots.Length * _symbolHeight;
+            float currentY = targetSlot.rectTransform.anchoredPosition.y;
+            float distanceToCenter = currentY >= 0f ? currentY : currentY + totalHeight;
 
-            // Slow down smoothly using cubic ease-out so the target slot stops at y = 0.
-            float distanceToCenter = targetSlot.rectTransform.anchoredPosition.y;
+            // Ensure there is always enough travel distance for a smooth visible slowdown.
+            if (distanceToCenter < _symbolHeight * 1.5f)
+            {
+                distanceToCenter += totalHeight;
+            }
+
             float decelMoved = 0f;
             float decelElapsed = 0f;
 
@@ -133,7 +131,7 @@ namespace SlotGame.Game
                 float t = Mathf.Clamp01(decelElapsed / _slowDownDuration);
                 float eased = 1f - Mathf.Pow(1f - t, 3f);
                 float targetMoved = eased * distanceToCenter;
-                MoveSlotsBy(-(targetMoved - decelMoved), targetSlot);
+                MoveSlotsBy(-(targetMoved - decelMoved));
                 decelMoved = targetMoved;
                 yield return null;
             }
@@ -143,8 +141,8 @@ namespace SlotGame.Game
             // 4. Small overshoot downward, then settle back up to exact alignment.
             if (_bounceDistance > 0f)
             {
-                yield return BouncePhase(0f, -_bounceDistance, _bounceDownDuration, targetSlot);
-                yield return BouncePhase(-_bounceDistance, 0f, _bounceUpDuration, targetSlot);
+                yield return BouncePhase(0f, -_bounceDistance, _bounceDownDuration);
+                yield return BouncePhase(-_bounceDistance, 0f, _bounceUpDuration);
             }
 
             // Final snap prevents any floating-point drift over many spins.
@@ -155,7 +153,7 @@ namespace SlotGame.Game
             OnStopped?.Invoke(this);
         }
 
-        private IEnumerator BouncePhase(float fromOffset, float toOffset, float duration, Image protectedSlot)
+        private IEnumerator BouncePhase(float fromOffset, float toOffset, float duration)
         {
             float moved = 0f;
             float totalDelta = toOffset - fromOffset;
@@ -166,13 +164,13 @@ namespace SlotGame.Game
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / duration);
                 float targetMoved = Mathf.SmoothStep(0f, totalDelta, t);
-                MoveSlotsBy(targetMoved - moved, protectedSlot);
+                MoveSlotsBy(targetMoved - moved);
                 moved = targetMoved;
                 yield return null;
             }
         }
 
-        private void MoveSlotsBy(float deltaY, Image protectedSlot)
+        private void MoveSlotsBy(float deltaY)
         {
             int count = _symbolSlots.Length;
             float totalHeight = count * _symbolHeight;
@@ -184,46 +182,20 @@ namespace SlotGame.Game
                 Vector2 pos = rect.anchoredPosition;
                 pos.y += deltaY;
 
-                // Wrap slots that exit below the reel back to the top.
+                // Wrap symbols that drop below the bottom back up to the top.
                 while (pos.y < -halfTotal)
                 {
                     pos.y += totalHeight;
-                    if (_symbolSlots[i] != protectedSlot)
-                    {
-                        _symbolSlots[i].sprite = GetRandomSprite();
-                    }
                 }
 
-                // Wrap upward only if a very large wind-up pushes a slot past the top limit.
+                // Wrap upward if a large wind-up pushes a symbol past the top limit.
                 while (pos.y > halfTotal)
                 {
                     pos.y -= totalHeight;
-                    if (_symbolSlots[i] != protectedSlot)
-                    {
-                        _symbolSlots[i].sprite = GetRandomSprite();
-                    }
                 }
 
                 rect.anchoredPosition = pos;
             }
-        }
-
-        private Image GetTopmostSlot()
-        {
-            Image topmost = _symbolSlots[0];
-            float highestY = topmost.rectTransform.anchoredPosition.y;
-
-            for (int i = 1; i < _symbolSlots.Length; i++)
-            {
-                float y = _symbolSlots[i].rectTransform.anchoredPosition.y;
-                if (y > highestY)
-                {
-                    highestY = y;
-                    topmost = _symbolSlots[i];
-                }
-            }
-
-            return topmost;
         }
 
         private void SnapSlotsToGrid(Image centerSlot)
@@ -247,12 +219,6 @@ namespace SlotGame.Game
 
                 rect.anchoredPosition = pos;
             }
-        }
-
-        private Sprite GetRandomSprite()
-        {
-            int index = UnityEngine.Random.Range(0, _symbolSprites.Length);
-            return _symbolSprites[index];
         }
     }
 }
