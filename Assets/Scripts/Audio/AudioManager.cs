@@ -3,6 +3,8 @@ using UnityEngine;
 
 namespace SlotGame.Audio
 {
+    // Plays click, spin loop, win, and big win sounds in response to SlotMachine events.
+    // Missing clips or AudioSources are safely ignored without throwing errors.
     public class AudioManager : MonoBehaviour
     {
         [Header("References")]
@@ -10,7 +12,7 @@ namespace SlotGame.Audio
         [SerializeField] private AudioSource _sfxSource;
         [SerializeField] private AudioSource _spinLoopSource;
 
-        [Header("Audio Clips (Optional - missing clips are safely ignored)")]
+        [Header("Audio Clips (Optional)")]
         [SerializeField] private AudioClip _clickClip;
         [SerializeField] private AudioClip _spinLoopClip;
         [SerializeField] private AudioClip _winClip;
@@ -42,7 +44,7 @@ namespace SlotGame.Audio
             StopSpinLoop();
         }
 
-        // Hook this up to UI Button OnClick events in the Inspector.
+        // Wire this to UI button OnClick events in the Inspector.
         public void PlayClick()
         {
             PlayOneShot(_clickClip);

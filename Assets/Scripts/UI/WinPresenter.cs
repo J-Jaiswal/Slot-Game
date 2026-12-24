@@ -5,6 +5,7 @@ using UnityEngine;
 
 namespace SlotGame.UI
 {
+    // Shows win / jackpot feedback and animates the payout count-up.
     public class WinPresenter : MonoBehaviour
     {
         [Header("References")]
@@ -84,6 +85,7 @@ namespace SlotGame.UI
             }
         }
 
+        // Smoothly counts the displayed win text from 0 up to targetAmount.
         private IEnumerator CountUpRoutine(int targetAmount, float duration)
         {
             float elapsed = 0f;

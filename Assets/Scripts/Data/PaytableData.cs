@@ -3,6 +3,7 @@ using UnityEngine;
 
 namespace SlotGame.Data
 {
+    // Holds the symbols, starting credits, and bet options for the game.
     [CreateAssetMenu(fileName = "PaytableData", menuName = "Slot Game/Paytable Data")]
     public class PaytableData : ScriptableObject
     {
@@ -46,6 +47,7 @@ namespace SlotGame.Data
             return _symbols[index];
         }
 
+        // Convert to plain int arrays so Core classes don't depend on Unity types.
         public int[] GetWeights()
         {
             int[] weights = new int[_symbols.Count];

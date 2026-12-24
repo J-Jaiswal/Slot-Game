@@ -4,6 +4,7 @@ using UnityEngine;
 
 namespace SlotGame.UI
 {
+    // Toggles between the lever-up and lever-down UI objects when a spin starts.
     public class LeverAnimator : MonoBehaviour
     {
         [Header("References")]

@@ -2,6 +2,7 @@ using UnityEngine;
 
 namespace SlotGame.Data
 {
+    // Data asset describing one slot symbol's weight and payout multiplier.
     [CreateAssetMenu(fileName = "Symbol_", menuName = "Slot Game/Symbol Data")]
     public class SymbolData : ScriptableObject
     {

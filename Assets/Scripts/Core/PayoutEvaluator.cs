@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 namespace SlotGame.Core
 {
+    // Read-only result returned after evaluating a spin.
     public readonly struct SpinPayout
     {
         public bool IsWin { get; }
@@ -21,6 +22,7 @@ namespace SlotGame.Core
         public static SpinPayout Loss => new SpinPayout(false, -1, 0, 0);
     }
 
+    // Checks the middle row and calculates bet * multiplier when all symbols match.
     public class PayoutEvaluator
     {
         private readonly int[] _multipliers;
@@ -32,6 +34,7 @@ namespace SlotGame.Core
                 throw new ArgumentException("At least one payout multiplier is required.", nameof(multipliers));
             }
 
+            // Defensive copy so external edits don't alter payout rules mid-game.
             _multipliers = new int[multipliers.Count];
             for (int i = 0; i < multipliers.Count; i++)
             {
@@ -44,7 +47,7 @@ namespace SlotGame.Core
             }
         }
 
-        
+        // Expects one symbol index per reel from the middle row only.
         public SpinPayout Evaluate(IReadOnlyList<int> middleRowSymbols, int bet)
         {
             if (middleRowSymbols == null || middleRowSymbols.Count == 0)
@@ -63,6 +66,7 @@ namespace SlotGame.Core
                 throw new ArgumentOutOfRangeException(nameof(middleRowSymbols), "Symbol index is out of range.");
             }
 
+            // Finish checking every index even after a mismatch so bad data still throws.
             bool allMatch = true;
             for (int i = 1; i < middleRowSymbols.Count; i++)
             {

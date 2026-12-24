@@ -2,6 +2,7 @@ using System;
 
 namespace SlotGame.Core
 {
+    // Default RNG implementation using C#'s System.Random.
     public class SystemRandomProvider : IRandomProvider
     {
         private readonly Random _random;
@@ -11,6 +12,7 @@ namespace SlotGame.Core
             _random = new Random();
         }
 
+        // Seeded constructor for reproducible rolls while debugging.
         public SystemRandomProvider(int seed)
         {
             _random = new Random(seed);

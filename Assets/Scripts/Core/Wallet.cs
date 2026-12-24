@@ -2,8 +2,10 @@ using System;
 
 namespace SlotGame.Core
 {
+    // Tracks the player's credits and prevents spending more than available.
     public class Wallet
     {
+        // Public read, private write so only Wallet methods can change the balance.
         public int Credits { get; private set; }
 
         public Wallet(int startingCredits)
@@ -21,7 +23,7 @@ namespace SlotGame.Core
             return amount > 0 && Credits >= amount;
         }
 
-
+        // Deducts amount and returns true if affordable; otherwise leaves Credits unchanged.
         public bool TrySpend(int amount)
         {
             if (amount <= 0)

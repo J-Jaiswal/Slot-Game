@@ -15,6 +15,7 @@ namespace SlotGame.Game
         Presenting
     }
 
+    // Event payload sent to UI and audio once a spin finishes evaluating.
     public readonly struct SpinResult
     {
         public bool IsWin { get; }
@@ -44,6 +45,8 @@ namespace SlotGame.Game
         }
     }
 
+    // Coordinates spin state, Core logic, and the 3 reels.
+    // Communicates with UI and audio strictly through C# events.
     public class SlotMachine : MonoBehaviour
     {
         [Header("Data")]
@@ -78,9 +81,7 @@ namespace SlotGame.Game
 
         public event Action<SlotState> OnStateChanged;
         public event Action<int> OnCreditsChanged;
-        public event Action<int> OnBetChanged;
         public event Action OnSpinStarted;
-        public event Action<int> OnReelStopped;
         public event Action<SpinResult> OnSpinResult;
 
         private void Awake()
@@ -95,9 +96,8 @@ namespace SlotGame.Game
                 return;
             }
 
-            // Broadcast initial state so listeners that subscribed in Awake/OnEnable stay in sync.
+            // Broadcast starting values after all listeners have subscribed in OnEnable.
             OnCreditsChanged?.Invoke(_wallet.Credits);
-            OnBetChanged?.Invoke(LastBet);
             OnStateChanged?.Invoke(State);
         }
 
@@ -170,15 +170,10 @@ namespace SlotGame.Game
                 && _wallet.CanAfford(betAmount);
         }
 
-        // Choosing a bet (10, 50, 100) records it as LastBet and immediately starts the spin.
+        // Deducts the bet, picks the final outcome first, then spins the reels left to right.
         public bool SpinWithBet(int betAmount)
         {
-            if (!CanSpinWithBet(betAmount))
-            {
-                return false;
-            }
-
-            if (!_wallet.TrySpend(betAmount))
+            if (!CanSpinWithBet(betAmount) || !_wallet.TrySpend(betAmount))
             {
                 return false;
             }
@@ -187,16 +182,15 @@ namespace SlotGame.Game
             _currentSpinBet = betAmount;
             _stoppedReelCount = 0;
 
-            OnBetChanged?.Invoke(LastBet);
             OnCreditsChanged?.Invoke(_wallet.Credits);
 
-            // Decide the final result BEFORE starting any reel animation.
+            // Decide the final result before starting any animation so visuals always match math.
             _currentOutcome = _outcomeGenerator.GenerateOutcome(_reels.Length);
 
             SetState(SlotState.Spinning);
             OnSpinStarted?.Invoke();
 
-            // Start all reels together, adding stagger so they stop left to right.
+            // Stagger each reel's duration so they stop left to right.
             for (int i = 0; i < _reels.Length; i++)
             {
                 float spinDuration = _baseSpinDuration + (i * _reelStopStagger);
@@ -206,7 +200,7 @@ namespace SlotGame.Game
             return true;
         }
 
-        // Repeats the most recently used bet (defaults to minimum bet, 10).
+        // Repeats the most recently used bet (defaults to the minimum bet on launch).
         public bool SpinLastBet()
         {
             return SpinWithBet(LastBet);
@@ -214,12 +208,6 @@ namespace SlotGame.Game
 
         private void HandleReelStopped(Reel stoppedReel)
         {
-            int reelIndex = Array.IndexOf(_reels, stoppedReel);
-            if (reelIndex >= 0)
-            {
-                OnReelStopped?.Invoke(reelIndex);
-            }
-
             _stoppedReelCount++;
             if (_stoppedReelCount >= _reels.Length)
             {
@@ -240,7 +228,7 @@ namespace SlotGame.Game
                 OnCreditsChanged?.Invoke(_wallet.Credits);
             }
 
-            int[] outcomeCopy = (int[])_currentOutcome.Clone();
+            // Pass a copy so listeners can't accidentally mutate _currentOutcome.
             SpinResult result = new SpinResult(
                 payout.IsWin,
                 isBigWin,
@@ -248,7 +236,7 @@ namespace SlotGame.Game
                 payout.Amount,
                 payout.Multiplier,
                 payout.WinningSymbolIndex,
-                outcomeCopy);
+                (int[])_currentOutcome.Clone());
 
             OnSpinResult?.Invoke(result);
 

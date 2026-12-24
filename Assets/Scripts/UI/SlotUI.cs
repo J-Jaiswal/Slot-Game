@@ -7,6 +7,7 @@ using UnityEngine.UI;
 
 namespace SlotGame.UI
 {
+    // Connects the HUD and bet menu buttons to SlotMachine without holding any game rules.
     public class SlotUI : MonoBehaviour
     {
         [Header("References")]
@@ -50,7 +51,7 @@ namespace SlotGame.UI
                 return;
             }
 
-            // Pull initial values in case SlotMachine.Start() ran before OnEnable.
+            // Pull starting values in case SlotMachine.Start() ran before OnEnable.
             HandleCreditsChanged(_slotMachine.Credits);
             RefreshButtons();
         }
@@ -62,6 +63,7 @@ namespace SlotGame.UI
                 return;
             }
 
+            // Space repeats the last bet (defaults to minimum bet).
             Keyboard keyboard = Keyboard.current;
             if (keyboard != null && keyboard.spaceKey.wasPressedThisFrame)
             {
@@ -80,7 +82,7 @@ namespace SlotGame.UI
                         continue;
                     }
 
-                    // Capture loop index in a local variable so each button passes its own index.
+                    // Capture loop index locally so each button keeps its own index inside the lambda.
                     int buttonIndex = i;
                     _betButtons[i].onClick.AddListener(() => OnBetButtonClicked(buttonIndex));
                 }
@@ -100,6 +102,7 @@ namespace SlotGame.UI
                 {
                     if (_betButtons[i] != null)
                     {
+                        // Only clears runtime listeners; Inspector OnClick calls (like click SFX) stay intact.
                         _betButtons[i].onClick.RemoveAllListeners();
                     }
                 }
@@ -129,11 +132,11 @@ namespace SlotGame.UI
 
         public void ExitGame()
         {
-            #if UNITY_EDITOR
-                UnityEditor.EditorApplication.isPlaying = false;
-            #else
-                Application.Quit();
-            #endif
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         private void HandleCreditsChanged(int credits)
@@ -173,6 +176,7 @@ namespace SlotGame.UI
                 }
             }
 
+            // Hide the bet menu while spinning so the lever pull is clearly visible.
             if (_betMenuPanel != null)
             {
                 _betMenuPanel.SetActive(_slotMachine.State == SlotState.Idle);

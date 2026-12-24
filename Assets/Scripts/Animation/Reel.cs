@@ -5,9 +5,10 @@ using UnityEngine.UI;
 
 namespace SlotGame.Game
 {
+    // Scrolls a reel's child symbol Images inside a RectMask2D and stops on the chosen index.
     public class Reel : MonoBehaviour
     {
-        [Header("Symbol GameObjects (Must match PaytableData.Symbols order!)")]
+        [Header("Symbol GameObjects (Order must match PaytableData.Symbols)")]
         [SerializeField] private Image[] _symbolSlots;
         [SerializeField, Min(1f)] private float _symbolHeight = 160f;
 
@@ -44,12 +45,18 @@ namespace SlotGame.Game
             float totalHeight = count * _symbolHeight;
             float halfTotal = totalHeight * 0.5f;
 
-            // Place the initial symbol at y = 0 and space the rest evenly around it.
+            // Place the starting symbol at y = 0 and wrap the remaining symbols evenly around it.
             for (int i = 0; i < count; i++)
             {
                 float y = (clampedIndex - i) * _symbolHeight;
-                while (y < -halfTotal) y += totalHeight;
-                while (y > halfTotal) y -= totalHeight;
+                while (y < -halfTotal)
+                {
+                    y += totalHeight;
+                }
+                while (y > halfTotal)
+                {
+                    y -= totalHeight;
+                }
 
                 Vector2 pos = _symbolSlots[i].rectTransform.anchoredPosition;
                 pos.y = y;
@@ -57,7 +64,7 @@ namespace SlotGame.Game
             }
         }
 
-        // Starts spinning and guarantees _symbolSlots[targetSymbolIndex] lands exactly at y = 0.
+        // Starts spinning and guarantees _symbolSlots[targetSymbolIndex] lands at exact y = 0.
         public void Spin(int targetSymbolIndex, float steadySpinDuration)
         {
             if (_isSpinning)
@@ -110,18 +117,19 @@ namespace SlotGame.Game
                 yield return null;
             }
 
-            // 3. Calculate the downward distance needed for the chosen symbol object to reach y = 0.
+            // 3. Find downward distance so the chosen symbol travels down to y = 0.
             Image targetSlot = _symbolSlots[targetSymbolIndex];
             float totalHeight = _symbolSlots.Length * _symbolHeight;
             float currentY = targetSlot.rectTransform.anchoredPosition.y;
             float distanceToCenter = currentY >= 0f ? currentY : currentY + totalHeight;
 
-            // Ensure there is always enough travel distance for a smooth visible slowdown.
+            // Add one extra loop if the target is already close to center so slowdown reads well.
             if (distanceToCenter < _symbolHeight * 1.5f)
             {
                 distanceToCenter += totalHeight;
             }
 
+            // Cubic ease-out: fast at the start, smoothly reaching 0 speed at the stop point.
             float decelMoved = 0f;
             float decelElapsed = 0f;
 
@@ -138,14 +146,14 @@ namespace SlotGame.Game
 
             SnapSlotsToGrid(targetSlot);
 
-            // 4. Small overshoot downward, then settle back up to exact alignment.
+            // 4. Small downward overshoot and settle back to center.
             if (_bounceDistance > 0f)
             {
                 yield return BouncePhase(0f, -_bounceDistance, _bounceDownDuration);
                 yield return BouncePhase(-_bounceDistance, 0f, _bounceUpDuration);
             }
 
-            // Final snap prevents any floating-point drift over many spins.
+            // Final snap clears any floating-point drift across repeated spins.
             SnapSlotsToGrid(targetSlot);
 
             CurrentSymbolIndex = targetSymbolIndex;
@@ -182,13 +190,12 @@ namespace SlotGame.Game
                 Vector2 pos = rect.anchoredPosition;
                 pos.y += deltaY;
 
-                // Wrap symbols that drop below the bottom back up to the top.
+                // Recycle symbols leaving the bottom back to the top (and vice versa on wind-up).
                 while (pos.y < -halfTotal)
                 {
                     pos.y += totalHeight;
                 }
 
-                // Wrap upward if a large wind-up pushes a symbol past the top limit.
                 while (pos.y > halfTotal)
                 {
                     pos.y -= totalHeight;
@@ -198,6 +205,7 @@ namespace SlotGame.Game
             }
         }
 
+        // Locks the target symbol to exact y = 0 and aligns neighbors to exact multiples of _symbolHeight.
         private void SnapSlotsToGrid(Image centerSlot)
         {
             float centerY = centerSlot.rectTransform.anchoredPosition.y;
